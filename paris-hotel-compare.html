@@ -1,0 +1,1013 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>巴黎酒店价格比较</title>
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17212b;
+      --muted: #65717d;
+      --line: #d9dee5;
+      --panel: #ffffff;
+      --soft: #f3f6f8;
+      --accent: #0d766e;
+      --accent-strong: #095b55;
+      --warn: #9a5b00;
+      --shadow: 0 14px 40px rgba(25, 37, 51, .10);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: #eef2f5;
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      cursor: pointer;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 390px minmax(0, 1fr);
+    }
+
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--line);
+      padding: 24px;
+      overflow: auto;
+    }
+
+    main {
+      min-width: 0;
+      display: grid;
+      grid-template-rows: auto minmax(360px, 43vh) 1fr;
+    }
+
+    header {
+      background: #f9fbfc;
+      border-bottom: 1px solid var(--line);
+      padding: 20px 28px 18px;
+      display: grid;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: clamp(24px, 3vw, 34px);
+      margin: 0;
+      letter-spacing: 0;
+    }
+
+    h2 {
+      font-size: 17px;
+      margin: 0 0 16px;
+    }
+
+    .subtle {
+      color: var(--muted);
+      line-height: 1.55;
+      margin: 6px 0 0;
+      font-size: 14px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(130px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      color: #35424e;
+      font-size: 13px;
+      font-weight: 650;
+    }
+
+    input,
+    select,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 11px;
+      background: #fff;
+      color: var(--ink);
+      outline-color: rgba(13, 118, 110, .25);
+    }
+
+    textarea {
+      min-height: 68px;
+      resize: vertical;
+    }
+
+    input[type="file"] {
+      padding: 9px;
+    }
+
+    .image-preview {
+      min-height: 72px;
+      border: 1px dashed #b9c5ce;
+      border-radius: 6px;
+      background: #f8fafb;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: 13px;
+      overflow: hidden;
+    }
+
+    .image-preview img {
+      width: 100%;
+      height: 132px;
+      object-fit: cover;
+      display: block;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: 13px;
+    }
+
+    .pair {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+
+    .btn {
+      height: 40px;
+      border-radius: 6px;
+      padding: 0 14px;
+      background: var(--accent);
+      color: #fff;
+      font-weight: 750;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn:hover {
+      background: var(--accent-strong);
+    }
+
+    .btn.secondary {
+      background: #e9eef2;
+      color: #26323d;
+    }
+
+    .btn.secondary:hover {
+      background: #dde5eb;
+    }
+
+    .btn.danger {
+      background: #f1e6e2;
+      color: #8c2e1d;
+    }
+
+    .summary {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(130px, 1fr));
+      gap: 12px;
+    }
+
+    .metric {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 14px;
+      min-height: 76px;
+    }
+
+    .metric small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .metric strong {
+      font-size: 21px;
+      letter-spacing: 0;
+    }
+
+    #map {
+      min-height: 360px;
+      background: #dfe7eb;
+      border-bottom: 1px solid var(--line);
+      z-index: 0;
+    }
+
+    .content {
+      padding: 22px 28px 30px;
+      overflow: auto;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .toolbar h2 {
+      margin: 0;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .hotel-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 6px 20px rgba(25, 37, 51, .06);
+      display: grid;
+      grid-template-rows: 170px auto;
+    }
+
+    .hotel-card img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      background: var(--soft);
+    }
+
+    .placeholder {
+      height: 170px;
+      display: grid;
+      place-items: center;
+      background: linear-gradient(135deg, #e6edf0, #f6f7f4);
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .card-body {
+      padding: 15px;
+      display: grid;
+      gap: 12px;
+    }
+
+    .card-title {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .card-title h3 {
+      margin: 0;
+      font-size: 18px;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .badge {
+      border-radius: 999px;
+      padding: 5px 9px;
+      background: #e6f3f1;
+      color: #07564f;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .badge.no {
+      background: #f4ece3;
+      color: var(--warn);
+    }
+
+    .price-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .price-box {
+      background: var(--soft);
+      border-radius: 6px;
+      padding: 10px;
+    }
+
+    .price-box small {
+      display: block;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .price-box strong {
+      font-size: 18px;
+    }
+
+    .meta {
+      display: grid;
+      gap: 5px;
+      color: #43505d;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 36px;
+      border-radius: 6px;
+      background: #edf2f5;
+      color: #26323d;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+    }
+
+    .table-wrap {
+      margin-top: 20px;
+      overflow: auto;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 850px;
+    }
+
+    th,
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--line);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+
+    th {
+      background: #f6f8fa;
+      color: #3d4a56;
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .empty-state {
+      border: 1px dashed #b9c5ce;
+      background: #f8fafb;
+      color: var(--muted);
+      padding: 28px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .leaflet-popup-content {
+      margin: 10px 12px;
+      min-width: 185px;
+    }
+
+    .map-popup strong {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    @media (max-width: 980px) {
+      .app-shell {
+        grid-template-columns: 1fr;
+      }
+
+      aside {
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+      }
+
+      main {
+        grid-template-rows: auto 360px auto;
+      }
+
+      .filters,
+      .summary {
+        grid-template-columns: repeat(2, minmax(140px, 1fr));
+      }
+    }
+
+    @media (max-width: 620px) {
+      aside,
+      header,
+      .content {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+
+      .filters,
+      .summary,
+      .pair {
+        grid-template-columns: 1fr;
+      }
+
+      .toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside>
+      <h1>巴黎酒店比较</h1>
+      <p class="subtle">逐步录入候选酒店，网页会自动计算含税单日价、总价、早餐状态，并在地图上标出位置。</p>
+
+      <form id="hotelForm" class="form-grid" autocomplete="off">
+        <input type="hidden" id="hotelId">
+        <label>
+          酒店名称
+          <input id="name" required placeholder="例如 Hotel du Louvre">
+        </label>
+        <label>
+          区域 / 地址
+          <input id="area" placeholder="例如 1区 · Louvre / 近地铁">
+        </label>
+        <div class="pair">
+          <label>
+            入住晚数
+            <input id="nights" type="number" min="1" step="1" value="1">
+          </label>
+          <label>
+            货币
+            <select id="currency">
+              <option value="EUR">EUR</option>
+              <option value="USD">USD</option>
+              <option value="CNY">CNY</option>
+              <option value="GBP">GBP</option>
+            </select>
+          </label>
+        </div>
+        <div class="pair">
+          <label>
+            单日含税价
+            <input id="nightly" type="number" min="0" step="0.01" placeholder="例如 260">
+          </label>
+          <label>
+            总价含税
+            <input id="total" type="number" min="0" step="0.01" placeholder="可留空自动计算">
+          </label>
+        </div>
+        <div class="pair">
+          <label>
+            早餐
+            <select id="breakfast">
+              <option value="included">包含</option>
+              <option value="not-included">不包含</option>
+              <option value="unknown">待确认</option>
+            </select>
+          </label>
+          <label>
+            来源
+            <select id="source">
+              <option value="携程">携程</option>
+              <option value="去哪儿">去哪儿</option>
+              <option value="Booking">Booking</option>
+              <option value="Airbnb">Airbnb</option>
+              <option value="其他">其他</option>
+            </select>
+          </label>
+        </div>
+        <div class="pair">
+          <label>
+            评分
+            <input id="rating" type="number" min="0" max="10" step="0.1" placeholder="例如 8.7">
+          </label>
+          <label>
+            纬度
+            <input id="lat" type="number" step="0.000001" placeholder="48.8566">
+          </label>
+        </div>
+        <div class="pair">
+          <label>
+            经度
+            <input id="lng" type="number" step="0.000001" placeholder="2.3522">
+          </label>
+          <label>
+            地图位置
+            <input value="经纬度可留空" disabled>
+          </label>
+        </div>
+        <label>
+          房间图片
+          <input id="imageFile" type="file" accept="image/*">
+          <div id="imagePreview" class="image-preview">未选择图片</div>
+        </label>
+        <label>
+          备注
+          <textarea id="notes" placeholder="取消政策、床型、交通、税费说明等"></textarea>
+        </label>
+        <div class="actions">
+          <button class="btn" type="submit">保存酒店</button>
+          <button class="btn secondary" type="button" id="resetForm">清空表单</button>
+          <button class="btn danger" type="button" id="clearAll">清空数据</button>
+        </div>
+      </form>
+    </aside>
+
+    <main>
+      <header>
+        <div class="summary" id="summary"></div>
+        <div class="filters">
+          <label>
+            搜索
+            <input id="search" placeholder="酒店名、区域、来源、备注">
+          </label>
+          <label>
+            早餐筛选
+            <select id="breakfastFilter">
+              <option value="all">全部</option>
+              <option value="included">包含早餐</option>
+              <option value="not-included">不含早餐</option>
+              <option value="unknown">待确认</option>
+            </select>
+          </label>
+          <label>
+            排序
+            <select id="sortBy">
+              <option value="total-asc">总价从低到高</option>
+              <option value="nightly-asc">单日价从低到高</option>
+              <option value="rating-desc">评分从高到低</option>
+              <option value="name-asc">名称 A-Z</option>
+            </select>
+          </label>
+          <label>
+            最高总价
+            <input id="maxTotal" type="number" min="0" step="1" placeholder="不限">
+          </label>
+          <button class="btn secondary" type="button" id="exportJson">导出 JSON</button>
+        </div>
+      </header>
+
+      <div id="map" aria-label="巴黎酒店地图"></div>
+
+      <section class="content">
+        <div class="toolbar">
+          <h2>候选酒店</h2>
+          <span class="subtle" id="resultCount"></span>
+        </div>
+        <div id="cards" class="cards"></div>
+        <div class="table-wrap" id="tableWrap"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    const STORAGE_KEY = "paris-hotel-compare-v1";
+    const breakfastText = {
+      "included": "含早餐",
+      "not-included": "不含早餐",
+      "unknown": "待确认"
+    };
+
+    const sampleHotels = [
+      {
+        id: crypto.randomUUID(),
+        name: "Hotel Louvre Saint-Honore",
+        area: "1区 · Louvre",
+        nights: 3,
+        currency: "EUR",
+        nightly: 255,
+        total: 765,
+        breakfast: "included",
+        source: "Booking",
+        rating: 8.6,
+        lat: 48.8612,
+        lng: 2.3415,
+        image: "https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=1200&q=80",
+        notes: "示例数据，可直接编辑或删除。"
+      },
+      {
+        id: crypto.randomUUID(),
+        name: "Le Marais Boutique Stay",
+        area: "3区 · Le Marais",
+        nights: 3,
+        currency: "EUR",
+        nightly: 218,
+        total: 654,
+        breakfast: "not-included",
+        source: "携程",
+        rating: 8.9,
+        lat: 48.8638,
+        lng: 2.3616,
+        image: "https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80",
+        notes: "位置方便，早餐另付。"
+      }
+    ];
+
+    let hotels = loadHotels();
+    let map;
+    let markerLayer;
+    let selectedImageData = "";
+
+    const form = document.querySelector("#hotelForm");
+    const fields = {
+      id: document.querySelector("#hotelId"),
+      name: document.querySelector("#name"),
+      area: document.querySelector("#area"),
+      nights: document.querySelector("#nights"),
+      currency: document.querySelector("#currency"),
+      nightly: document.querySelector("#nightly"),
+      total: document.querySelector("#total"),
+      breakfast: document.querySelector("#breakfast"),
+      source: document.querySelector("#source"),
+      rating: document.querySelector("#rating"),
+      lat: document.querySelector("#lat"),
+      lng: document.querySelector("#lng"),
+      imageFile: document.querySelector("#imageFile"),
+      imagePreview: document.querySelector("#imagePreview"),
+      notes: document.querySelector("#notes")
+    };
+
+    function loadHotels() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return sampleHotels;
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.map(normalizeStoredHotel) : sampleHotels;
+      } catch {
+        return sampleHotels;
+      }
+    }
+
+    function normalizeStoredHotel(hotel) {
+      const { bookingUrl, ...rest } = hotel;
+      return {
+        ...rest,
+        source: hotel.source || "其他",
+        image: hotel.image || ""
+      };
+    }
+
+    function saveHotels() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(hotels));
+    }
+
+    function money(value, currency = "EUR") {
+      const amount = Number(value || 0);
+      return new Intl.NumberFormat("zh-CN", {
+        style: "currency",
+        currency,
+        maximumFractionDigits: amount % 1 ? 2 : 0
+      }).format(amount);
+    }
+
+    function normalizedHotelFromForm() {
+      const nights = Math.max(1, Number(fields.nights.value || 1));
+      const nightly = Number(fields.nightly.value || 0);
+      const explicitTotal = fields.total.value === "" ? null : Number(fields.total.value);
+      const total = explicitTotal ?? nightly * nights;
+      return {
+        id: fields.id.value || crypto.randomUUID(),
+        name: fields.name.value.trim(),
+        area: fields.area.value.trim(),
+        nights,
+        currency: fields.currency.value,
+        nightly,
+        total,
+        breakfast: fields.breakfast.value,
+        source: fields.source.value,
+        rating: fields.rating.value === "" ? null : Number(fields.rating.value),
+        lat: fields.lat.value === "" ? null : Number(fields.lat.value),
+        lng: fields.lng.value === "" ? null : Number(fields.lng.value),
+        image: selectedImageData,
+        notes: fields.notes.value.trim()
+      };
+    }
+
+    function currentFilters() {
+      return {
+        search: document.querySelector("#search").value.trim().toLowerCase(),
+        breakfast: document.querySelector("#breakfastFilter").value,
+        sortBy: document.querySelector("#sortBy").value,
+        maxTotal: document.querySelector("#maxTotal").value === "" ? null : Number(document.querySelector("#maxTotal").value)
+      };
+    }
+
+    function getVisibleHotels() {
+      const filters = currentFilters();
+      const filtered = hotels.filter((hotel) => {
+        const haystack = [hotel.name, hotel.area, hotel.source, hotel.notes].join(" ").toLowerCase();
+        const matchesSearch = !filters.search || haystack.includes(filters.search);
+        const matchesBreakfast = filters.breakfast === "all" || hotel.breakfast === filters.breakfast;
+        const matchesMax = filters.maxTotal === null || Number(hotel.total || 0) <= filters.maxTotal;
+        return matchesSearch && matchesBreakfast && matchesMax;
+      });
+
+      return filtered.sort((a, b) => {
+        if (filters.sortBy === "nightly-asc") return Number(a.nightly || 0) - Number(b.nightly || 0);
+        if (filters.sortBy === "rating-desc") return Number(b.rating || 0) - Number(a.rating || 0);
+        if (filters.sortBy === "name-asc") return a.name.localeCompare(b.name);
+        return Number(a.total || 0) - Number(b.total || 0);
+      });
+    }
+
+    function renderSummary(visible) {
+      const count = visible.length;
+      const cheapest = visible.reduce((best, hotel) => !best || Number(hotel.total || 0) < Number(best.total || 0) ? hotel : best, null);
+      const breakfastCount = visible.filter((hotel) => hotel.breakfast === "included").length;
+      const avgNightly = count ? visible.reduce((sum, hotel) => sum + Number(hotel.nightly || 0), 0) / count : 0;
+      const currency = cheapest?.currency || visible[0]?.currency || "EUR";
+
+      document.querySelector("#summary").innerHTML = `
+        <div class="metric"><small>候选数</small><strong>${count}</strong></div>
+        <div class="metric"><small>最低总价</small><strong>${cheapest ? money(cheapest.total, cheapest.currency) : "-"}</strong></div>
+        <div class="metric"><small>平均单日含税</small><strong>${count ? money(avgNightly, currency) : "-"}</strong></div>
+        <div class="metric"><small>含早餐</small><strong>${breakfastCount}</strong></div>
+      `;
+    }
+
+    function renderCards(visible) {
+      const cards = document.querySelector("#cards");
+      document.querySelector("#resultCount").textContent = visible.length ? `显示 ${visible.length} 家酒店` : "暂无匹配酒店";
+      if (!visible.length) {
+        cards.innerHTML = `<div class="empty-state">还没有匹配结果。调整筛选，或在左侧添加一家酒店。</div>`;
+        return;
+      }
+
+      cards.innerHTML = visible.map((hotel) => {
+        const badgeClass = hotel.breakfast === "included" ? "" : " no";
+        const image = hotel.image
+          ? `<img src="${escapeHtml(hotel.image)}" alt="${escapeHtml(hotel.name)} 房间图片" loading="lazy" onerror="this.replaceWith(createPlaceholder())">`
+          : `<div class="placeholder">暂无图片</div>`;
+        return `
+          <article class="hotel-card">
+            ${image}
+            <div class="card-body">
+              <div class="card-title">
+                <h3>${escapeHtml(hotel.name)}</h3>
+                <span class="badge${badgeClass}">${breakfastText[hotel.breakfast] || "待确认"}</span>
+              </div>
+              <div class="price-grid">
+                <div class="price-box"><small>单日含税</small><strong>${money(hotel.nightly, hotel.currency)}</strong></div>
+                <div class="price-box"><small>${hotel.nights} 晚总价</small><strong>${money(hotel.total, hotel.currency)}</strong></div>
+              </div>
+              <div class="meta">
+                <span>${escapeHtml(hotel.area || "未填写区域")}</span>
+                <span>来源：${escapeHtml(hotel.source || "未填写")} · 评分：${hotel.rating ?? "待补充"}</span>
+                <span>坐标：${formatCoord(hotel.lat)}, ${formatCoord(hotel.lng)}</span>
+                <span>${escapeHtml(hotel.notes || "无备注")}</span>
+              </div>
+              <div class="card-actions">
+                <button class="icon-btn" title="编辑" onclick="editHotel('${hotel.id}')">✎</button>
+                <button class="icon-btn" title="删除" onclick="deleteHotel('${hotel.id}')">×</button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderTable(visible) {
+      const wrap = document.querySelector("#tableWrap");
+      if (!visible.length) {
+        wrap.innerHTML = "";
+        return;
+      }
+      wrap.innerHTML = `
+        <table>
+          <thead>
+            <tr>
+              <th>酒店</th>
+              <th>位置</th>
+              <th>单日含税</th>
+              <th>总价</th>
+              <th>早餐</th>
+              <th>来源</th>
+              <th>评分</th>
+              <th>备注</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${visible.map((hotel) => `
+              <tr>
+                <td>${escapeHtml(hotel.name)}</td>
+                <td>${escapeHtml(hotel.area || "-")}<br>${formatCoord(hotel.lat)}, ${formatCoord(hotel.lng)}</td>
+                <td>${money(hotel.nightly, hotel.currency)}</td>
+                <td>${money(hotel.total, hotel.currency)}<br><small>${hotel.nights} 晚</small></td>
+                <td>${breakfastText[hotel.breakfast] || "待确认"}</td>
+                <td>${escapeHtml(hotel.source || "-")}</td>
+                <td>${hotel.rating ?? "-"}</td>
+                <td>${escapeHtml(hotel.notes || "-")}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function initMap() {
+      if (!window.L) {
+        document.querySelector("#map").innerHTML = `<div class="empty-state">地图组件未加载。联网后刷新即可显示地图。</div>`;
+        return;
+      }
+      map = L.map("map", { scrollWheelZoom: true }).setView([48.8566, 2.3522], 12);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: "&copy; OpenStreetMap"
+      }).addTo(map);
+      markerLayer = L.layerGroup().addTo(map);
+    }
+
+    function renderMap(visible) {
+      if (!map || !markerLayer) return;
+      markerLayer.clearLayers();
+      const located = visible.filter((hotel) => Number.isFinite(hotel.lat) && Number.isFinite(hotel.lng));
+      located.forEach((hotel) => {
+        L.marker([hotel.lat, hotel.lng]).addTo(markerLayer).bindPopup(`
+          <div class="map-popup">
+            <strong>${escapeHtml(hotel.name)}</strong>
+            <span>${escapeHtml(hotel.area || "")}</span><br>
+            <span>${money(hotel.total, hotel.currency)} · ${breakfastText[hotel.breakfast]}</span>
+          </div>
+        `);
+      });
+      if (located.length) {
+        const bounds = L.latLngBounds(located.map((hotel) => [hotel.lat, hotel.lng]));
+        map.fitBounds(bounds.pad(0.2), { maxZoom: 14 });
+      } else {
+        map.setView([48.8566, 2.3522], 12);
+      }
+    }
+
+    function render() {
+      const visible = getVisibleHotels();
+      renderSummary(visible);
+      renderCards(visible);
+      renderTable(visible);
+      renderMap(visible);
+    }
+
+    function editHotel(id) {
+      const hotel = hotels.find((item) => item.id === id);
+      if (!hotel) return;
+      fields.id.value = hotel.id;
+      fields.name.value = hotel.name || "";
+      fields.area.value = hotel.area || "";
+      fields.nights.value = hotel.nights || 1;
+      fields.currency.value = hotel.currency || "EUR";
+      fields.nightly.value = hotel.nightly ?? "";
+      fields.total.value = hotel.total ?? "";
+      fields.breakfast.value = hotel.breakfast || "unknown";
+      fields.source.value = hotel.source || "其他";
+      fields.rating.value = hotel.rating ?? "";
+      fields.lat.value = hotel.lat ?? "";
+      fields.lng.value = hotel.lng ?? "";
+      selectedImageData = hotel.image || "";
+      fields.imageFile.value = "";
+      renderImagePreview();
+      fields.notes.value = hotel.notes || "";
+      fields.name.focus();
+    }
+
+    function deleteHotel(id) {
+      const hotel = hotels.find((item) => item.id === id);
+      if (!hotel || !confirm(`删除「${hotel.name}」？`)) return;
+      hotels = hotels.filter((item) => item.id !== id);
+      saveHotels();
+      render();
+    }
+
+    function clearForm() {
+      form.reset();
+      fields.id.value = "";
+      fields.nights.value = 1;
+      fields.currency.value = "EUR";
+      fields.breakfast.value = "included";
+      fields.source.value = "携程";
+      selectedImageData = "";
+      renderImagePreview();
+    }
+
+    function renderImagePreview() {
+      fields.imagePreview.innerHTML = selectedImageData
+        ? `<img src="${escapeHtml(selectedImageData)}" alt="已选择的房间图片">`
+        : "未选择图片";
+    }
+
+    function readImageFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.addEventListener("load", () => resolve(String(reader.result || "")));
+        reader.addEventListener("error", () => reject(reader.error));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#039;");
+    }
+
+    function formatCoord(value) {
+      return Number.isFinite(value) ? Number(value).toFixed(4) : "-";
+    }
+
+    function createPlaceholder() {
+      const div = document.createElement("div");
+      div.className = "placeholder";
+      div.textContent = "图片无法加载";
+      return div;
+    }
+
+    fields.imageFile.addEventListener("change", async () => {
+      const file = fields.imageFile.files?.[0];
+      if (!file) {
+        selectedImageData = "";
+        renderImagePreview();
+        return;
+      }
+      selectedImageData = await readImageFile(file);
+      renderImagePreview();
+    });
+
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const hotel = normalizedHotelFromForm();
+      if (!hotel.name) return;
+      const existingIndex = hotels.findIndex((item) => item.id === hotel.id);
+      if (existingIndex >= 0) {
+        hotels[existingIndex] = hotel;
+      } else {
+        hotels.push(hotel);
+      }
+      saveHotels();
+      clearForm();
+      render();
+    });
+
+    document.querySelector("#resetForm").addEventListener("click", clearForm);
+    document.querySelector("#clearAll").addEventListener("click", () => {
+      if (!confirm("清空所有酒店数据？")) return;
+      hotels = [];
+      saveHotels();
+      clearForm();
+      render();
+    });
+    document.querySelector("#exportJson").addEventListener("click", async () => {
+      const text = JSON.stringify(hotels, null, 2);
+      await navigator.clipboard.writeText(text);
+      alert("JSON 已复制到剪贴板。");
+    });
+    ["search", "breakfastFilter", "sortBy", "maxTotal"].forEach((id) => {
+      document.querySelector(`#${id}`).addEventListener("input", render);
+      document.querySelector(`#${id}`).addEventListener("change", render);
+    });
+
+    window.editHotel = editHotel;
+    window.deleteHotel = deleteHotel;
+    window.createPlaceholder = createPlaceholder;
+
+    initMap();
+    render();
+  </script>
+</body>
+</html>
